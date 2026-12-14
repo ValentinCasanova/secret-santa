@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>Secret Santa</title>
+<style>
+  body {
+    font: 18px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    max-width: 32rem;
+    margin: 0 auto;
+    padding: 24px 16px;
+  }
+  h1 { font-size: 1.5rem; margin: 0 0 12px; }
+  label { display: block; margin-bottom: 8px; }
+  form { display: flex; gap: 8px; }
+  input { flex: 1; min-width: 0; }
+  input, button { font: inherit; padding: 8px 12px; }
+  ul { padding-left: 1.25rem; }
+  .note { font-size: 0.9rem; opacity: 0.75; }
+</style>
+</head>
+<body>
+<h1>Secret Santa</h1>
+<label for="answer">Type the name of the person <strong>you're giving a gift to</strong>, then press Send.</label>
+<form id="form" autocomplete="off">
+  <input id="answer" name="answer" type="text" maxlength="60" required
+         autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="send">
+  <button id="send">Send</button>
+</form>
+<p class="note">It's anonymous: the name is only counted, never linked to you.</p>
+<div id="out" role="status" aria-live="polite"></div>
+
+<script>
+// Paste your Apps Script web app URL here (it ends in /exec).
+const API_URL = 'https://script.google.com/macros/s/AKfycbyvhUIjUTyyjRPGPWYrePNvyWKu5ulNGhU2AZr6wgRLe0OajLheC-MMdXuAVX7foWjT/exec';
+
+const form = document.getElementById('form');
+const input = document.getElementById('answer');
+const sendButton = document.getElementById('send');
+const out = document.getElementById('out');
+
+// Kept until an answer is saved, so a retry after an error can't count it twice.
+let attemptId = null;
+
+if (API_URL.includes('PASTE_')) {
+  input.disabled = sendButton.disabled = true;
+  show(el('p', "Setup isn't finished: paste the Apps Script URL into API_URL in index.html."));
+}
+
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const text = input.value.trim();
+  if (text) send({ text });
+});
+
+async function send(fields) {
+  attemptId = attemptId || randomId();
+  setBusy(true);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    // No Content-Type header: a plain-text body keeps this a "simple" CORS
+    // request, which Apps Script accepts (it can't answer a preflight).
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      body: JSON.stringify({ ...fields, id: attemptId, sentBefore: sentBefore() }),
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    handle(await response.json());
+  } catch (error) {
+    show(el('p', "Couldn't reach the server. Check your connection and press Send again."));
+  } finally {
+    clearTimeout(timer);
+    setBusy(false);
+  }
+}
+
+function handle(reply) {
+  if (reply.kind === 'saved') {
+    attemptId = null;
+    markSent();
+    input.value = '';
+    show(el('p', "Got it, thanks! That's all you need to do."));
+  } else if (reply.kind === 'confirm') {
+    show(
+      el('p', "An answer was already sent from this device. Only send another if you're a different person."),
+      el('p', 'Send ', el('strong', reply.name), '?'),
+      el('p',
+        button('Send it', () => send({ text: reply.name, confirmed: true })),
+        ' ',
+        button('Cancel', () => { show(); input.focus(); })),
+    );
+  } else if (reply.kind === 'empty') {
+    show(el('p', 'Type a name first.'));
+  } else if (reply.kind === 'results') {
+    input.value = '';
+    showResults(reply);
+  } else {
+    show(el('p', reply.message || 'Something went wrong. Press Send again.'));
+  }
+}
+
+// Only shown for the niece's code.
+function showResults(r) {
+  const nodes = [];
+  if (!r.names.length) {
+    nodes.push(el('p', 'No answers yet.'));
+  } else {
+    nodes.push(el('p', `${r.answered} ${r.answered === 1 ? 'answer' : 'answers'} so far. Names entered:`));
+    nodes.push(el('ul', ...r.names.map((n) => el('li', n.count > 1 ? `${n.name} (×${n.count})` : n.name))));
+    const note = el('p', 'Anyone in the exchange who isn\'t on this list wasn\'t picked. '
+      + '×2 means that name was sent twice.');
+    note.className = 'note';
+    nodes.push(note);
+  }
+  nodes.push(el('p', button('Hide', () => show())));
+  show(...nodes);
+}
+
+function setBusy(busy) {
+  sendButton.disabled = busy;
+  input.readOnly = busy;
+  if (busy) show(el('p', 'Sending…'));
+}
+
+function sentBefore() {
+  try { return localStorage.getItem('secret-santa-sent') === 'yes'; } catch { return false; }
+}
+
+function markSent() {
+  try { localStorage.setItem('secret-santa-sent', 'yes'); } catch { /* private mode: skip */ }
+}
+
+function randomId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function button(text, onClick) {
+  const node = el('button', text);
+  node.type = 'button';
+  node.addEventListener('click', onClick);
+  return node;
+}
+
+function el(tag, ...children) {
+  const node = document.createElement(tag);
+  node.append(...children);
+  return node;
+}
+
+function show(...nodes) {
+  out.replaceChildren(...nodes);
+}
+</script>
+</body>
+</html>
