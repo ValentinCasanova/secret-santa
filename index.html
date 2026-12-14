@@ -2,37 +2,604 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<link rel="icon" href="data:,">
+<meta name="theme-color" content="#0F2E22">
 <title>Secret Santa</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230F2E22'/%3E%3Cpath d='M32 11l6.2 12.6 13.9 2-10 9.8 2.4 13.8L32 42.7l-12.5 6.5 2.4-13.8-10-9.8 13.9-2z' fill='%23D4AF37'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
 <style>
-  body {
-    font: 18px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    max-width: 32rem;
-    margin: 0 auto;
-    padding: 24px 16px;
+  :root {
+    --pine: #0F2E22;
+    --pine-deep: #0A2018;
+    --midnight: #0B192C;
+    --cream: #FAF7F2;
+    --paper: #FFFDF9;
+    --ink: #1C2B24;
+    --ink-soft: #5A6A61;
+    --cranberry: #C82333;
+    --cranberry-dark: #9E1B28;
+    --gold: #D4AF37;
+    --gold-deep: #A8862A;
+    --gold-pale: #F2D675;
+    --serif: "Playfair Display", Georgia, "Times New Roman", serif;
+    --sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color-scheme: dark;
   }
-  h1 { font-size: 1.5rem; margin: 0 0 12px; }
-  label { display: block; margin-bottom: 8px; }
-  form { display: flex; gap: 8px; }
-  input { flex: 1; min-width: 0; }
-  input, button { font: inherit; padding: 8px 12px; }
-  ul { padding-left: 1.25rem; }
-  .note { font-size: 0.9rem; opacity: 0.75; }
+
+  * { box-sizing: border-box; }
+
+  html { background: var(--pine-deep); }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    font: 400 16px/1.5 var(--sans);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* A fixed layer instead of background-attachment: fixed, which phones handle badly. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(1100px 520px at 50% -8%, rgba(212, 175, 55, 0.16), transparent 62%),
+      radial-gradient(900px 600px at 50% 115%, rgba(11, 25, 44, 0.85), transparent 70%),
+      linear-gradient(180deg, #133829 0%, var(--pine) 42%, var(--pine-deep) 100%);
+  }
+
+  ::selection { background: rgba(212, 175, 55, 0.35); }
+
+  /* ---- Background snow and confetti ---- */
+  #snow, .confetti {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  #snow { z-index: 0; }
+  .confetti { z-index: 20; }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 34rem;
+    margin: 0 auto;
+    padding: clamp(28px, 6vh, 60px) max(16px, env(safe-area-inset-right)) 36px max(16px, env(safe-area-inset-left));
+  }
+
+  /* ---- Masthead ---- */
+  .masthead { text-align: center; margin-bottom: 26px; }
+
+  .ornament {
+    display: block;
+    width: 46px;
+    height: 60px;
+    margin: 0 auto 12px;
+    transform-origin: 50% 0;
+    animation: swing 6s ease-in-out infinite;
+    filter: drop-shadow(0 8px 16px rgba(212, 175, 55, 0.35));
+  }
+
+  .eyebrow {
+    margin: 0 0 10px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+
+  h1 {
+    margin: 0;
+    font: 700 clamp(2.6rem, 10vw, 3.6rem)/1.05 var(--serif);
+    letter-spacing: -0.01em;
+    color: var(--cream);
+    text-shadow: 0 2px 20px rgba(0, 0, 0, 0.35);
+  }
+
+  .flourish {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 14px auto 10px;
+    color: var(--gold);
+  }
+  .flourish::before,
+  .flourish::after {
+    content: "";
+    width: 64px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold));
+  }
+  .flourish::after { transform: scaleX(-1); }
+  .flourish .icon { width: 14px; height: 14px; }
+
+  .tagline {
+    margin: 0;
+    font: italic 500 1.1rem/1.4 var(--serif);
+    color: rgba(250, 247, 242, 0.82);
+  }
+
+  /* ---- Card ---- */
+  .card {
+    position: relative;
+    padding: 30px 26px 26px;
+    color-scheme: light;
+    background: linear-gradient(180deg, var(--paper) 0%, var(--cream) 100%);
+    border: 1px solid rgba(212, 175, 55, 0.75);
+    border-radius: 22px;
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.7) inset,
+      0 30px 60px -22px rgba(0, 0, 0, 0.6),
+      0 12px 24px -12px rgba(0, 0, 0, 0.35);
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    border: 1px solid rgba(212, 175, 55, 0.32);
+    border-radius: 16px;
+    pointer-events: none;
+  }
+
+  .prompt {
+    display: block;
+    margin: 0 0 4px;
+    font: 700 1.4rem/1.25 var(--serif);
+    color: var(--pine);
+  }
+
+  .hint { margin: 0 0 16px; font-size: 0.95rem; color: var(--ink-soft); }
+
+  .field { display: flex; gap: 10px; }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 14px 16px;
+    font: 500 1.0625rem/1.2 var(--sans);
+    color: var(--ink);
+    background: #FFFFFF;
+    border: 1.5px solid #E3D6B4;
+    border-radius: 14px;
+    box-shadow: inset 0 1px 2px rgba(15, 46, 34, 0.06);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  input::placeholder { color: #A39D8F; }
+  input:focus {
+    outline: none;
+    border-color: var(--gold);
+    box-shadow: inset 0 1px 2px rgba(15, 46, 34, 0.06), 0 0 0 4px rgba(212, 175, 55, 0.24);
+  }
+  input:disabled { background: #F2EEE6; }
+
+  .note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 14px 0 0;
+    font-size: 0.875rem;
+    color: var(--ink-soft);
+  }
+  .note .icon { width: 16px; height: 16px; flex: none; color: var(--gold-deep); }
+
+  /* ---- Buttons ---- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 50px;
+    padding: 0 20px;
+    font: 700 1rem/1 var(--sans);
+    letter-spacing: 0.01em;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.12s ease, box-shadow 0.2s ease, filter 0.2s ease, background-color 0.2s ease;
+  }
+  .btn .icon { width: 20px; height: 20px; flex: none; }
+  .btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+  .btn-primary {
+    color: #FFF8EE;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
+    background: linear-gradient(180deg, #DB3848 0%, var(--cranberry) 52%, #A51C2A 100%);
+    border-color: rgba(212, 175, 55, 0.9);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.3),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.14),
+      0 8px 18px -6px rgba(200, 35, 51, 0.6);
+  }
+  .btn-primary:hover {
+    filter: brightness(1.06) saturate(1.05);
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.3),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.14),
+      0 12px 24px -8px rgba(200, 35, 51, 0.7);
+  }
+  .btn-primary:hover .icon { animation: wiggle 0.6s ease; }
+  .btn-primary:active {
+    filter: brightness(0.96);
+    transform: translateY(1px);
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.22), 0 2px 6px -2px rgba(200, 35, 51, 0.6);
+  }
+
+  .btn-secondary {
+    color: var(--pine);
+    background: rgba(255, 255, 255, 0.7);
+    border-color: rgba(212, 175, 55, 0.75);
+  }
+  .btn-secondary:hover { background: #FBF3DC; }
+  .btn-secondary:active { transform: translateY(1px); }
+
+  .btn:disabled,
+  .btn:disabled:hover {
+    cursor: progress;
+    filter: saturate(0.7) brightness(0.95);
+    transform: none;
+  }
+
+  /* ---- Messages ---- */
+  #out:empty { display: none; }
+  #out { margin-top: 18px; }
+
+  .msg {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid;
+    border-radius: 14px;
+    animation: pop-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1.15) both;
+  }
+  .msg > .icon { width: 22px; height: 22px; flex: none; margin-top: 1px; }
+  .msg-body p { margin: 0; }
+  .msg-body p + p { margin-top: 6px; }
+  .msg-ok { color: #123B2A; background: #EAF3ED; border-color: #B9D6C3; }
+  .msg-ok > .icon { color: #1F7A50; }
+  .msg-warn { color: #4A3B12; background: #FBF3DC; border-color: #E8D49A; }
+  .msg-warn > .icon { color: var(--cranberry); }
+  .msg-error { color: #7A1620; background: #FBEAEB; border-color: #F0C2C6; }
+  .msg-info { color: var(--ink); background: #F6F2EA; border-color: #E6DCC6; }
+  .msg-info > .icon { color: var(--gold-deep); }
+  .confirm-q { font-size: 1.05rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .spin { animation: spin 2.4s linear infinite; }
+
+  /* ---- The sealed envelope (niece's list) ---- */
+  .reveal { perspective: 1600px; }
+
+  .flipper {
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 0.85s cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  .reveal.is-open .flipper { transform: rotateY(180deg); }
+
+  .face {
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    border-radius: 18px;
+  }
+
+  .front {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font: inherit;
+    text-align: center;
+    color: var(--cream);
+    cursor: pointer;
+    border: 1px solid rgba(212, 175, 55, 0.8);
+    background:
+      radial-gradient(120% 80% at 50% 100%, rgba(212, 175, 55, 0.1), transparent 60%),
+      linear-gradient(165deg, #1F5F46 0%, #164634 48%, var(--pine) 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 22px 40px -22px rgba(10, 32, 24, 0.9);
+    transition: box-shadow 0.25s ease;
+  }
+  .front:hover {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 0 0 4px rgba(212, 175, 55, 0.22),
+      0 26px 44px -22px rgba(10, 32, 24, 0.95);
+  }
+  .front:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+  .reveal.is-open .front { pointer-events: none; }
+
+  .folds { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  .flap-wrap {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: min(46%, 150px);
+    transform-origin: 50% 0;
+    filter: drop-shadow(0 1.5px 0 rgba(212, 175, 55, 0.85)) drop-shadow(0 8px 10px rgba(0, 0, 0, 0.28));
+    transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .flap {
+    display: block;
+    height: 100%;
+    border-radius: 18px 18px 0 0;
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    background: linear-gradient(180deg, #2A7356 0%, #1B5440 100%);
+  }
+  .reveal.is-opening .flap-wrap { transform: perspective(900px) rotateX(180deg); }
+
+  .seal {
+    position: absolute;
+    top: min(46%, 150px);
+    left: 50%;
+    display: grid;
+    place-items: center;
+    width: 62px;
+    height: 62px;
+    margin: -31px 0 0 -31px;
+    color: var(--gold-pale);
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 30%, #EA5866 0%, var(--cranberry) 48%, #8C1420 100%);
+    box-shadow:
+      0 0 0 3px rgba(140, 20, 32, 0.55),
+      0 6px 14px rgba(0, 0, 0, 0.4),
+      inset 0 -4px 8px rgba(0, 0, 0, 0.25),
+      inset 0 2px 4px rgba(255, 255, 255, 0.3);
+    transition: transform 0.35s cubic-bezier(0.5, -0.4, 0.6, 1.4), opacity 0.3s ease;
+  }
+  .seal .icon { width: 28px; height: 28px; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.35)); }
+  .reveal.is-opening .seal { transform: scale(1.35) rotate(-12deg); opacity: 0; }
+
+  .env-label {
+    position: absolute;
+    right: 16px;
+    bottom: 22px;
+    left: 16px;
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+  }
+  .env-eyebrow {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .env-title { font: 700 1.6rem/1.15 var(--serif); color: var(--cream); }
+  .env-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    padding: 6px 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--gold-pale);
+    background: rgba(15, 46, 34, 0.4);
+    border: 1px solid rgba(212, 175, 55, 0.55);
+    border-radius: 999px;
+    animation: nudge 2.4s ease-in-out infinite;
+  }
+  .env-cta .icon { width: 15px; height: 15px; }
+
+  /* The letter inside: in normal flow, so it sets the envelope's height. */
+  .back {
+    position: relative;
+    min-height: 320px;
+    padding: 22px 18px 18px;
+    transform: rotateY(180deg);
+    background:
+      radial-gradient(120% 60% at 50% 0%, rgba(212, 175, 55, 0.09), transparent 60%),
+      var(--paper);
+    border: 1px solid rgba(212, 175, 55, 0.7);
+    box-shadow: 0 22px 40px -24px rgba(10, 32, 24, 0.65);
+  }
+  .back::before {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    border: 1px dashed rgba(212, 175, 55, 0.5);
+    border-radius: 12px;
+    pointer-events: none;
+  }
+
+  .letter-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 12px;
+    margin: 2px 4px 16px;
+  }
+  .letter-head h2 { margin: 0; font: 700 1.45rem/1.2 var(--serif); color: var(--pine); }
+  .letter-head h2:focus { outline: none; }
+  .count {
+    padding: 4px 10px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--cranberry-dark);
+    background: #FBEAEB;
+    border: 1px solid #F1C6CA;
+    border-radius: 999px;
+  }
+
+  /* Names as gift tags */
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 14px;
+    margin: 0 4px;
+    padding: 0;
+    list-style: none;
+  }
+  .tag {
+    position: relative;
+    padding-left: 18px;
+    opacity: 0;
+    filter: drop-shadow(0 3px 4px rgba(60, 40, 10, 0.18));
+    transition: translate 0.2s ease, rotate 0.2s ease;
+  }
+  .tag::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 34px;
+    height: 16px;
+    margin-top: -8px;
+    border-top: 1.5px solid var(--gold-deep);
+    border-radius: 50%;
+  }
+  .tag-body {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 14px 8px 30px;
+    font-weight: 600;
+    color: #3B2E16;
+    background: linear-gradient(180deg, #F8ECD4 0%, #EEDCB8 100%);
+    clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
+  }
+  .tag:nth-child(3n + 2) .tag-body { background: linear-gradient(180deg, #FBF4E6 0%, #F1E4C8 100%); }
+  .tag:nth-child(3n) .tag-body { background: linear-gradient(180deg, #F3E3CB 0%, #E6CFA6 100%); }
+  .tag-body::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    width: 8px;
+    height: 8px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: var(--paper);
+    box-shadow: 0 0 0 1.5px var(--gold-deep), inset 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+  .tag-count {
+    padding: 2px 7px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #FFF8EE;
+    background: var(--cranberry);
+    border-radius: 999px;
+  }
+  .tag:hover { translate: 0 -2px; rotate: -1.5deg; }
+  .reveal.is-revealed .tag {
+    animation: tag-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 70ms);
+  }
+
+  .letter-note { margin: 18px 4px 0; font-size: 0.85rem; color: var(--ink-soft); }
+  .back .actions { margin: 14px 4px 0; }
+
+  /* ---- Footer ---- */
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 26px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: rgba(250, 247, 242, 0.55);
+  }
+  .foot .icon { width: 14px; height: 14px; color: var(--gold); opacity: 0.8; }
+
+  /* ---- Animations ---- */
+  @keyframes swing { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+  @keyframes nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes wiggle { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-12deg); } 60% { transform: rotate(9deg); } }
+  @keyframes pop-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: none; } }
+  @keyframes tag-in { from { opacity: 0; transform: translateX(-14px) rotate(-3deg); } to { opacity: 1; transform: none; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ornament, .env-cta, .spin, .msg, .btn-primary:hover .icon { animation: none; }
+    .flipper, .flap-wrap, .seal, .tag { transition: none; }
+    .tag, .reveal.is-revealed .tag { opacity: 1; animation: none; }
+  }
+
+  @media (max-width: 420px) {
+    .card { padding: 26px 18px 20px; }
+    .field { flex-direction: column; }
+    .field .btn { width: 100%; }
+  }
 </style>
 </head>
 <body>
-<h1>Secret Santa</h1>
-<label for="answer">Type the name of the person <strong>you're giving a gift to</strong>, then press Send.</label>
-<form id="form" autocomplete="off">
-  <input id="answer" name="answer" type="text" maxlength="60" required
-         autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="send">
-  <button id="send">Send</button>
-</form>
-<p class="note">It's anonymous: the name is only counted, never linked to you.</p>
-<div id="out" role="status" aria-live="polite"></div>
+<canvas id="snow" aria-hidden="true"></canvas>
+
+<main class="wrap">
+  <header class="masthead">
+    <svg class="ornament" viewBox="0 0 48 62" aria-hidden="true">
+      <defs>
+        <radialGradient id="bauble" cx="36%" cy="34%" r="72%">
+          <stop offset="0" stop-color="#F7E6A8"/>
+          <stop offset="0.45" stop-color="#D4AF37"/>
+          <stop offset="1" stop-color="#7E6114"/>
+        </radialGradient>
+      </defs>
+      <path d="M24 0v8" stroke="#D4AF37" stroke-width="1.5"/>
+      <rect x="18.5" y="8" width="11" height="7" rx="1.5" fill="#B8952B"/>
+      <circle cx="24" cy="38" r="21" fill="url(#bauble)"/>
+      <path d="M4.6 34.5c6 3.8 12.6 5.4 19.4 5.4s13.4-1.6 19.4-5.4" fill="none" stroke="#FAF7F2" stroke-opacity="0.6" stroke-width="1.5"/>
+      <path d="M4.4 41.5c6 3.8 12.8 5.4 19.6 5.4s13.6-1.6 19.6-5.4" fill="none" stroke="#C82333" stroke-opacity="0.75" stroke-width="1.5"/>
+      <ellipse cx="16" cy="29" rx="3.6" ry="6" fill="#FFFFFF" fill-opacity="0.35" transform="rotate(32 16 29)"/>
+    </svg>
+    <p class="eyebrow">Family gift exchange</p>
+    <h1>Secret Santa</h1>
+    <div class="flourish" aria-hidden="true">
+      <svg class="icon" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.8l2.75 5.57 6.15.9-4.45 4.33 1.05 6.12L12 16.83l-5.5 2.89 1.05-6.12L3.1 9.27l6.15-.9z"/></svg>
+    </div>
+    <p class="tagline">Your secret's safe here.</p>
+  </header>
+
+  <section class="card">
+    <form id="form" autocomplete="off">
+      <label class="prompt" for="answer">Who are you giving a gift to?</label>
+      <p class="hint" id="hint">Type their name, then press Send.</p>
+      <div class="field">
+        <input id="answer" name="answer" type="text" maxlength="60" required placeholder="Their name"
+               aria-describedby="hint" autocomplete="off" autocapitalize="words" autocorrect="off"
+               spellcheck="false" enterkeyhint="send">
+        <button id="send" class="btn btn-primary" type="submit">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="8" width="17" height="4.5" rx="1.2"/><path d="M5 12.5v6.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6.5M12 8v13"/><path d="M12 8c-1.6-3.4-5.6-4.6-5.6-1.9C6.4 7.6 8.3 8 12 8zm0 0c1.6-3.4 5.6-4.6 5.6-1.9 0 1.5-1.9 1.9-5.6 1.9z"/></svg>
+          <span>Send</span>
+        </button>
+      </div>
+    </form>
+    <p class="note">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>
+      It's anonymous: the name is only counted, never linked to you.
+    </p>
+    <div id="out" role="status" aria-live="polite"></div>
+  </section>
+
+  <footer class="foot">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 2.5v19M3.8 7.25l16.4 9.5M20.2 7.25l-16.4 9.5M9.6 4.6 12 7l2.4-2.4M9.6 19.4 12 17l2.4 2.4"/></svg>
+    Happy holidays
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 2.5v19M3.8 7.25l16.4 9.5M20.2 7.25l-16.4 9.5M9.6 4.6 12 7l2.4-2.4M9.6 19.4 12 17l2.4 2.4"/></svg>
+  </footer>
+</main>
 
 <script>
 // Paste your Apps Script web app URL here (it ends in /exec).
@@ -42,13 +609,23 @@ const form = document.getElementById('form');
 const input = document.getElementById('answer');
 const sendButton = document.getElementById('send');
 const out = document.getElementById('out');
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+const ICONS = {
+  gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="8" width="17" height="4.5" rx="1.2"/><path d="M5 12.5v6.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6.5M12 8v13"/><path d="M12 8c-1.6-3.4-5.6-4.6-5.6-1.9C6.4 7.6 8.3 8 12 8zm0 0c1.6-3.4 5.6-4.6 5.6-1.9 0 1.5-1.9 1.9-5.6 1.9z"/></svg>',
+  snowflake: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5v19M3.8 7.25l16.4 9.5M20.2 7.25l-16.4 9.5M9.6 4.6 12 7l2.4-2.4M9.6 19.4 12 17l2.4 2.4M5.9 5.7l.9 3.3-3.3.9M18.1 18.3l-.9-3.3 3.3-.9M18.1 5.7l-.9 3.3 3.3.9M5.9 18.3l.9-3.3-3.3-.9"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m7.8 12.4 2.9 2.9 5.6-6"/></svg>',
+  alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v5.5M12 16.4v.1"/></svg>',
+  star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.8l2.75 5.57 6.15.9-4.45 4.33 1.05 6.12L12 16.83l-5.5 2.89 1.05-6.12L3.1 9.27l6.15-.9z"/></svg>',
+  folds: '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 100 50 58 100 100" fill="none" stroke="#D4AF37" stroke-opacity="0.35" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>',
+};
 
 // Kept until an answer is saved, so a retry after an error can't count it twice.
 let attemptId = null;
 
 if (API_URL.includes('PASTE_')) {
   input.disabled = sendButton.disabled = true;
-  show(el('p', "Setup isn't finished: paste the Apps Script URL into API_URL in index.html."));
+  show(message('error', 'alert', "Setup isn't finished: paste the Apps Script URL into API_URL in index.html."));
 }
 
 form.addEventListener('submit', (event) => {
@@ -56,6 +633,8 @@ form.addEventListener('submit', (event) => {
   const text = input.value.trim();
   if (text) send({ text });
 });
+
+startSnow();
 
 async function send(fields) {
   attemptId = attemptId || randomId();
@@ -73,7 +652,7 @@ async function send(fields) {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     handle(await response.json());
   } catch (error) {
-    show(el('p', "Couldn't reach the server. Check your connection and press Send again."));
+    show(message('error', 'alert', "Couldn't reach the server. Check your connection and press Send again."));
   } finally {
     clearTimeout(timer);
     setBusy(false);
@@ -85,47 +664,97 @@ function handle(reply) {
     attemptId = null;
     markSent();
     input.value = '';
-    show(el('p', "Got it, thanks! That's all you need to do."));
+    show(message('ok', 'check', "Got it, thanks! That's all you need to do."));
   } else if (reply.kind === 'confirm') {
-    show(
+    show(el('div.msg.msg-warn', icon('gift'), el('div.msg-body',
       el('p', "An answer was already sent from this device. Only send another if you're a different person."),
-      el('p', 'Send ', el('strong', reply.name), '?'),
-      el('p',
-        button('Send it', () => send({ text: reply.name, confirmed: true })),
-        ' ',
-        button('Cancel', () => { show(); input.focus(); })),
-    );
+      el('p.confirm-q', 'Send ', el('strong', reply.name), '?'),
+      el('div.actions',
+        button('Send it', 'primary', 'gift', () => send({ text: reply.name, confirmed: true })),
+        button('Cancel', 'secondary', null, () => { show(); input.focus(); })))));
   } else if (reply.kind === 'empty') {
-    show(el('p', 'Type a name first.'));
+    show(message('info', 'snowflake', 'Type a name first.'));
   } else if (reply.kind === 'results') {
     input.value = '';
     showResults(reply);
   } else {
-    show(el('p', reply.message || 'Something went wrong. Press Send again.'));
+    show(message('error', 'alert', reply.message || 'Something went wrong. Press Send again.'));
   }
 }
 
-// Only shown for the niece's code.
+// Only shown for the niece's code: the list arrives sealed in an envelope.
 function showResults(r) {
-  const nodes = [];
   if (!r.names.length) {
-    nodes.push(el('p', 'No answers yet.'));
-  } else {
-    nodes.push(el('p', `${r.answered} ${r.answered === 1 ? 'answer' : 'answers'} so far. Names entered:`));
-    nodes.push(el('ul', ...r.names.map((n) => el('li', n.count > 1 ? `${n.name} (×${n.count})` : n.name))));
-    const note = el('p', 'Anyone in the exchange who isn\'t on this list wasn\'t picked. '
-      + '×2 means that name was sent twice.');
-    note.className = 'note';
-    nodes.push(note);
+    show(message('info', 'snowflake',
+      el('p', el('strong', 'No answers yet.')),
+      'Check back once everyone has sent theirs.',
+      el('div.actions', button('Hide', 'secondary', null, () => show()))));
+    return;
   }
-  nodes.push(el('p', button('Hide', () => show())));
-  show(...nodes);
+
+  const heading = el('h2', 'Names entered');
+  heading.tabIndex = -1;
+  const tags = r.names.map((n, i) => {
+    const tag = el('li.tag', el('span.tag-body',
+      el('span.tag-name', n.name),
+      ...(n.count > 1 ? [el('span.tag-count', `×${n.count}`)] : [])));
+    tag.style.setProperty('--i', i);
+    return tag;
+  });
+  const back = el('div.face.back',
+    el('div.letter-head', heading, el('span.count', `${r.answered} ${r.answered === 1 ? 'answer' : 'answers'} so far`)),
+    el('ul.tags', ...tags),
+    el('p.letter-note', "Anyone in the exchange who isn't on this list wasn't picked. ×2 means that name was sent twice."),
+    el('div.actions', button('Hide', 'secondary', null, () => show())));
+  back.inert = true;
+  back.setAttribute('aria-hidden', 'true');
+
+  const front = el('button.face.front',
+    icon('folds', 'folds'),
+    el('span.flap-wrap', el('span.flap')),
+    el('span.seal', icon('star')),
+    el('span.env-label',
+      el('span.env-eyebrow', 'For the elf with the code'),
+      el('span.env-title', 'The list is in'),
+      el('span.env-cta', icon('gift'), 'Tap to open')));
+  front.type = 'button';
+  front.setAttribute('aria-label', 'Open the list of names entered');
+
+  const reveal = el('div.reveal', el('div.flipper', front, back));
+  front.addEventListener('click', () => openEnvelope(reveal, front, back, heading));
+  show(reveal);
+  reveal.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'nearest' });
+}
+
+function openEnvelope(reveal, front, back, heading) {
+  if (reveal.classList.contains('is-opening')) return;
+  const still = reduceMotion.matches;
+  reveal.classList.add('is-opening'); // seal pops, flap lifts
+  setTimeout(() => {
+    reveal.classList.add('is-open'); // envelope flips over to the letter
+    back.inert = false;
+    back.removeAttribute('aria-hidden');
+    heading.focus({ preventScroll: true });
+    front.inert = true;
+    front.setAttribute('aria-hidden', 'true');
+    if (!still) {
+      setTimeout(() => {
+        const box = reveal.getBoundingClientRect();
+        confetti(box.left + box.width / 2, box.top + Math.min(box.height * 0.4, 160));
+      }, 260);
+    }
+    setTimeout(() => reveal.classList.add('is-revealed'), still ? 0 : 620); // tags slide in
+  }, still ? 0 : 480);
 }
 
 function setBusy(busy) {
   sendButton.disabled = busy;
   input.readOnly = busy;
-  if (busy) show(el('p', 'Sending…'));
+  if (busy) {
+    const note = message('info', 'snowflake', 'Sending…');
+    note.querySelector('.icon').classList.add('spin');
+    show(note);
+  }
 }
 
 function sentBefore() {
@@ -141,21 +770,187 @@ function randomId() {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function button(text, onClick) {
-  const node = el('button', text);
+// ---- Building blocks ----
+
+function message(kind, iconName, ...lines) {
+  return el(`div.msg.msg-${kind}`, icon(iconName),
+    el('div.msg-body', ...lines.map((line) => (typeof line === 'string' ? el('p', line) : line))));
+}
+
+function button(text, variant, iconName, onClick) {
+  const node = el(`button.btn.btn-${variant}`, ...(iconName ? [icon(iconName)] : []), el('span', text));
   node.type = 'button';
   node.addEventListener('click', onClick);
   return node;
 }
 
-function el(tag, ...children) {
+function icon(name, extraClass) {
+  const template = document.createElement('template');
+  template.innerHTML = ICONS[name];
+  const svg = template.content.firstElementChild;
+  svg.classList.add(extraClass || 'icon');
+  return svg;
+}
+
+// el('div.msg.msg-ok', ...children): tag name plus optional classes.
+function el(spec, ...children) {
+  const [tag, ...classes] = spec.split('.');
   const node = document.createElement(tag);
+  if (classes.length) node.className = classes.join(' ');
   node.append(...children);
   return node;
 }
 
 function show(...nodes) {
   out.replaceChildren(...nodes);
+}
+
+// ---- Atmosphere ----
+
+function startSnow() {
+  const canvas = document.getElementById('snow');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  let width = 0;
+  let height = 0;
+  let flakes = [];
+  let frame = 0;
+  let last = 0;
+
+  const makeFlake = (anywhere) => {
+    const r = 0.7 + Math.random() * 2.3;
+    return {
+      x: Math.random() * width,
+      y: anywhere ? Math.random() * height : -6,
+      r,
+      speed: 0.18 + r * 0.16,
+      phase: Math.random() * Math.PI * 2,
+      sway: 0.2 + Math.random() * 0.5,
+      alpha: 0.25 + Math.random() * 0.5,
+    };
+  };
+
+  const draw = (dt) => {
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = '#FFFFFF';
+    for (const f of flakes) {
+      f.phase += 0.012 * dt;
+      f.y += f.speed * dt;
+      f.x += Math.sin(f.phase) * f.sway * 0.35 * dt;
+      if (f.y > height + 6) Object.assign(f, makeFlake(false));
+      if (f.x < -6) f.x = width + 6;
+      else if (f.x > width + 6) f.x = -6;
+      ctx.globalAlpha = f.alpha;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  };
+
+  const resize = () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const count = Math.round(Math.min(120, Math.max(30, (width * height) / 14000)));
+    while (flakes.length < count) flakes.push(makeFlake(true));
+    flakes.length = count;
+    if (reduceMotion.matches) draw(0);
+  };
+
+  const loop = (now) => {
+    const dt = last ? Math.min(3, (now - last) / 16.7) : 1;
+    last = now;
+    draw(dt);
+    frame = requestAnimationFrame(loop);
+  };
+
+  const run = () => {
+    cancelAnimationFrame(frame);
+    last = 0;
+    if (reduceMotion.matches) draw(0);
+    else frame = requestAnimationFrame(loop);
+  };
+
+  let resizeTimer = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(resize, 120);
+  });
+  if (reduceMotion.addEventListener) reduceMotion.addEventListener('change', run);
+  resize();
+  run();
+}
+
+function confetti(x, y) {
+  if (reduceMotion.matches) return;
+  const canvas = el('canvas.confetti');
+  canvas.setAttribute('aria-hidden', 'true');
+  document.body.append(canvas);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas.remove();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const colors = ['#C82333', '#E0414F', '#D4AF37', '#F2D675', '#FAF7F2', '#2F8F62'];
+  const pieces = Array.from({ length: 150 }, () => {
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.1;
+    const speed = 6 + Math.random() * 10;
+    return {
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 2,
+      size: 5 + Math.random() * 6,
+      angle: Math.random() * Math.PI * 2,
+      spin: (Math.random() - 0.5) * 0.35,
+      flip: Math.random() * Math.PI * 2,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      round: Math.random() < 0.3,
+    };
+  });
+
+  const start = performance.now();
+  let last = start;
+  const tick = (now) => {
+    const dt = Math.min(3, (now - last) / 16.7);
+    const t = now - start;
+    last = now;
+    ctx.clearRect(0, 0, width, height);
+    ctx.globalAlpha = t < 1800 ? 1 : Math.max(0, 1 - (t - 1800) / 900);
+    for (const p of pieces) {
+      p.vy += 0.32 * dt;
+      p.vx *= Math.pow(0.985, dt);
+      p.vy *= Math.pow(0.985, dt);
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.angle += p.spin * dt;
+      p.flip += 0.18 * dt;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle);
+      ctx.fillStyle = p.color;
+      if (p.round) {
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const h = Math.max(1, p.size * 0.7 * Math.abs(Math.cos(p.flip)));
+        ctx.fillRect(-p.size / 2, -h / 2, p.size, h);
+      }
+      ctx.restore();
+    }
+    if (t < 2700) requestAnimationFrame(tick);
+    else canvas.remove();
+  };
+  requestAnimationFrame(tick);
 }
 </script>
 </body>
